@@ -43,6 +43,16 @@ try {
     join(out, 'dossier.json'),
     buildDossier(out, caps),
   );
+  // A short hand-in summary, so a local run shows the shape of the entry
+  // at a glance: how many screenshots went in, by name, how big the
+  // dossier is, and where it all landed. The game side is counted too:
+  // how many source files the entry carries, and their bytes in all.
+  const shotFiles = readdirSync(join(out, 'screenshots')).filter((name) => !name.startsWith('.'));
+  const dossierBytes = lstatSync(join(out, 'dossier.json')).size;
+  const srcFiles = readdirSync(join(out, 'game', 'src')).filter((name) => !name.startsWith('.'));
+  const srcBytes = srcFiles.reduce((sum, name) => sum + lstatSync(join(out, 'game', 'src', name)).size, 0);
+  console.log(`dossier.json written (${dossierBytes.toLocaleString('en-US')} bytes) with ${shotFiles.length} screenshot${shotFiles.length === 1 ? '' : 's'} (${shotFiles.join(', ')}) into ${out}`);
+  console.log(`game: ${srcFiles.length} source files (${srcBytes.toLocaleString('en-US')} bytes) plus index.html`);
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   // buildDossier stops at its first refusal; print every one, each path with the cap it is over, and exit 1. The
