@@ -6,6 +6,8 @@
 // with no network request.
 
 import { DIALOGUE_BOX, FIELD, HOTSPOTS, INVENTORY, ITEMS, PALETTE, FONT } from './config.js';
+import { fireflyGlow, moonPosition } from './sky.js';
+import { logbookPages, logbookProgress } from './logbook.js';
 
 export const SCREEN_TITLE = 'title';
 export const SCREEN_PLAY = 'play';
@@ -109,6 +111,342 @@ function drawOilIcon(ctx, x, y, size) {
   ctx.restore();
 }
 
+/** The high layer of drifting clouds, above the slow clouds the sky
+ * already paints: five seeded puffs, each at its own height and pace,
+ * sliding across the dusk and coming back around from the left. */
+function drawDriftClouds(ctx, state) {
+  for (const cloud of state.clouds) {
+    ctx.fillStyle = `rgba(232, 190, 150, ${cloud.alpha})`;
+    ctx.beginPath();
+    ctx.ellipse(cloud.x, cloud.y, 120 * cloud.scale, 18 * cloud.scale, 0, 0, Math.PI * 2);
+    ctx.ellipse(cloud.x - 52 * cloud.scale, cloud.y + 6, 70 * cloud.scale, 14 * cloud.scale, 0, 0, Math.PI * 2);
+    ctx.ellipse(cloud.x + 54 * cloud.scale, cloud.y + 5, 76 * cloud.scale, 15 * cloud.scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/** Fireflies by the cottage, blinking in and out of the dusk: each one
+ * wanders a small circle around its home spot and flares as it goes. */
+function drawFireflies(ctx, state) {
+  for (const fly of state.fireflies) {
+    const glow = fireflyGlow(fly, state.time);
+    const halo = ctx.createRadialGradient(fly.x, fly.y, 0.5, fly.x, fly.y, 9);
+    halo.addColorStop(0, `rgba(190, 240, 140, ${glow})`);
+    halo.addColorStop(1, 'rgba(190, 240, 140, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(fly.x, fly.y, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = `rgba(220, 250, 170, ${0.35 + glow * 0.6})`;
+    ctx.beginPath();
+    ctx.arc(fly.x, fly.y, fly.size, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/** The old stone well behind the cottage, half hidden by its wall: a
+ * low ring of stones, two posts and a little shingled roof, with the
+ * rope and bucket hanging down the shaft. Once the bucket is drawn,
+ * the rope hangs empty and the bucket rides in the player's pocket. */
+function drawWell(ctx, state) {
+  const x = 30;
+  const y = 458;
+  // Stone ring, courses of pale rock with dark mortar lines.
+  ctx.fillStyle = '#8a8378';
+  ctx.beginPath();
+  ctx.ellipse(x + 46, y + 108, 48, 14, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#9a938a';
+  ctx.fillRect(x, y + 62, 92, 46);
+  ctx.strokeStyle = 'rgba(20, 24, 36, 0.45)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x, y + 78);
+  ctx.lineTo(x + 92, y + 78);
+  ctx.moveTo(x, y + 94);
+  ctx.lineTo(x + 92, y + 94);
+  ctx.moveTo(x + 30, y + 62);
+  ctx.lineTo(x + 30, y + 78);
+  ctx.moveTo(x + 62, y + 78);
+  ctx.lineTo(x + 62, y + 94);
+  ctx.stroke();
+  // The dark mouth of the shaft.
+  ctx.fillStyle = '#141824';
+  ctx.beginPath();
+  ctx.ellipse(x + 46, y + 64, 36, 9, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Two posts and the little roof above them.
+  ctx.fillStyle = '#4a3220';
+  ctx.fillRect(x + 6, y, 10, 66);
+  ctx.fillRect(x + 76, y, 10, 66);
+  ctx.fillStyle = '#8a4a3a';
+  ctx.beginPath();
+  ctx.moveTo(x - 8, y + 6);
+  ctx.lineTo(x + 46, y - 26);
+  ctx.lineTo(x + 100, y + 6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#6b4a2f';
+  ctx.fillRect(x + 8, y + 8, 76, 8);
+  // The rope: hanging to the water while the bucket is there, and
+  // empty and swaying once the bucket has been drawn.
+  const sway = state.hasBucket ? Math.sin(state.time * 1.4) * 3 : 0;
+  ctx.strokeStyle = '#c9b896';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(x + 46, y + 16);
+  ctx.lineTo(x + 46 + sway, y + 58);
+  ctx.stroke();
+  if (!state.hasBucket) {
+    ctx.fillStyle = '#7a5a34';
+    ctx.beginPath();
+    ctx.moveTo(x + 32 + sway, y + 56);
+    ctx.lineTo(x + 60 + sway, y + 56);
+    ctx.lineTo(x + 56 + sway, y + 72);
+    ctx.lineTo(x + 36 + sway, y + 72);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#4a3220';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+}
+
+/** Bramble the cat, where she is standing right now: an orange tabby
+ * with a striped back, a tail that waves as she walks, ears up when
+ * she is leading the way and a curled, sleepy tail when her work is
+ * done. She faces the way she is walking. */
+function drawCat(ctx, state) {
+  const cat = state.cat;
+  const x = cat.x;
+  const y = cat.y;
+  const dir = cat.facing;
+  const wag = Math.sin(cat.tailPhase) * 0.5;
+  // Shadow.
+  ctx.fillStyle = 'rgba(20, 24, 36, 0.35)';
+  ctx.beginPath();
+  ctx.ellipse(x, y + 12, 30, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Tail: up and waving while she leads, low and lazy otherwise.
+  const tailUp = cat.mood === 'leading' ? -1 : -0.4;
+  ctx.strokeStyle = '#c97a2e';
+  ctx.lineWidth = 6;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x - dir * 22, y - 2);
+  ctx.quadraticCurveTo(x - dir * 40, y - 18, x - dir * 34 + wag * 8, y - 34 + tailUp * 12);
+  ctx.stroke();
+  ctx.lineCap = 'butt';
+  // Body: a low loaf with a striped back.
+  ctx.fillStyle = '#d88a32';
+  ctx.beginPath();
+  ctx.ellipse(x, y, 26, 13, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#a8641e';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(x - 14, y - 10);
+  ctx.quadraticCurveTo(x - 10, y - 2, x - 14, y + 6);
+  ctx.moveTo(x - 2, y - 12);
+  ctx.quadraticCurveTo(x + 2, y - 2, x - 2, y + 8);
+  ctx.moveTo(x + 10, y - 10);
+  ctx.quadraticCurveTo(x + 14, y - 2, x + 10, y + 6);
+  ctx.stroke();
+  // Head, ears, and a pink nose, facing her direction of travel.
+  const hx = x + dir * 26;
+  ctx.fillStyle = '#d88a32';
+  ctx.beginPath();
+  ctx.arc(hx, y - 10, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(hx - 8, y - 18);
+  ctx.lineTo(hx - 4, y - 28);
+  ctx.lineTo(hx, y - 18);
+  ctx.moveTo(hx + 8, y - 18);
+  ctx.lineTo(hx + 4, y - 28);
+  ctx.lineTo(hx, y - 18);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#e8a06a';
+  ctx.beginPath();
+  ctx.moveTo(hx - 6, y - 19);
+  ctx.lineTo(hx - 4, y - 24);
+  ctx.lineTo(hx - 1, y - 19);
+  ctx.moveTo(hx + 6, y - 19);
+  ctx.lineTo(hx + 4, y - 24);
+  ctx.lineTo(hx + 1, y - 19);
+  ctx.closePath();
+  ctx.fill();
+  // One green eye, watching the player.
+  ctx.fillStyle = '#2a7a3a';
+  ctx.beginPath();
+  ctx.arc(hx + dir * 4, y - 12, 2.5, 0, Math.PI * 2);
+  ctx.fill();
+  // Nose and whiskers.
+  ctx.fillStyle = '#e88aa0';
+  ctx.beginPath();
+  ctx.arc(hx + dir * 10, y - 7, 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(242, 239, 228, 0.8)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(hx + dir * 8, y - 6);
+  ctx.lineTo(hx + dir * 18, y - 9);
+  ctx.moveTo(hx + dir * 8, y - 4);
+  ctx.lineTo(hx + dir * 18, y - 3);
+  ctx.stroke();
+  // Four little paws, tucked under her loaf.
+  ctx.fillStyle = '#a8641e';
+  ctx.beginPath();
+  ctx.ellipse(x - 14, y + 10, 6, 3, 0, 0, Math.PI * 2);
+  ctx.ellipse(x + 14, y + 10, 6, 3, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawBucketIcon(ctx, x, y, size) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = '#7a5a34';
+  ctx.beginPath();
+  ctx.moveTo(-size * 0.26, -size * 0.2);
+  ctx.lineTo(size * 0.26, -size * 0.2);
+  ctx.lineTo(size * 0.2, size * 0.26);
+  ctx.lineTo(-size * 0.2, size * 0.26);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#4a3220';
+  ctx.lineWidth = Math.max(2, size * 0.06);
+  ctx.stroke();
+  ctx.fillStyle = '#7ab8e8';
+  ctx.beginPath();
+  ctx.ellipse(0, -size * 0.2, size * 0.24, size * 0.07, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#c9b896';
+  ctx.lineWidth = Math.max(1.5, size * 0.05);
+  ctx.beginPath();
+  ctx.arc(0, -size * 0.2, size * 0.3, Math.PI, 0);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawFishIcon(ctx, x, y, size) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = '#b8d8e8';
+  ctx.beginPath();
+  ctx.moveTo(-size * 0.34, 0);
+  ctx.quadraticCurveTo(0, -size * 0.3, size * 0.3, 0);
+  ctx.quadraticCurveTo(0, size * 0.3, -size * 0.34, 0);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(size * 0.3, 0);
+  ctx.lineTo(size * 0.52, -size * 0.22);
+  ctx.lineTo(size * 0.52, size * 0.22);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#141824';
+  ctx.beginPath();
+  ctx.arc(-size * 0.16, -size * 0.04, size * 0.05, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(20, 24, 36, 0.5)';
+  ctx.lineWidth = Math.max(1.5, size * 0.04);
+  ctx.beginPath();
+  ctx.moveTo(size * 0.02, -size * 0.2);
+  ctx.quadraticCurveTo(size * 0.08, 0, size * 0.02, size * 0.2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawKeepsakeIcon(ctx, x, y, size) {
+  ctx.save();
+  ctx.translate(x, y);
+  // A small brass locket: a round case, a hinge, and a heart of gold.
+  ctx.fillStyle = '#c9a03a';
+  ctx.beginPath();
+  ctx.arc(0, size * 0.04, size * 0.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#7a5a22';
+  ctx.lineWidth = Math.max(2, size * 0.06);
+  ctx.stroke();
+  ctx.fillStyle = '#ffd76a';
+  ctx.beginPath();
+  ctx.arc(0, size * 0.04, size * 0.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#b3402e';
+  ctx.beginPath();
+  ctx.moveTo(0, size * 0.16);
+  ctx.bezierCurveTo(-size * 0.16, size * 0.02, -size * 0.1, -size * 0.1, 0, -size * 0.02);
+  ctx.bezierCurveTo(size * 0.1, -size * 0.1, size * 0.16, size * 0.02, 0, size * 0.16);
+  ctx.fill();
+  ctx.strokeStyle = '#c9a03a';
+  ctx.lineWidth = Math.max(1.5, size * 0.05);
+  ctx.beginPath();
+  ctx.arc(0, -size * 0.3, size * 0.08, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** The keeper's logbook, open over the scene: a paper page with the
+ * keeper's own hand, the page's number, and how to turn the pages.
+ * The newest page is shown when it opens; the arrow keys turn it. */
+function drawLogbookOverlay(ctx, state) {
+  const pages = logbookPages(state);
+  ctx.fillStyle = 'rgba(16, 20, 36, 0.72)';
+  ctx.fillRect(0, 0, FIELD.width, FIELD.height);
+  const px = 340;
+  const py = 96;
+  const pw = 600;
+  const ph = 480;
+  ctx.fillStyle = '#f2e8d5';
+  roundRect(ctx, px, py, pw, ph, 14);
+  ctx.fill();
+  ctx.strokeStyle = '#8a6a3a';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(138, 106, 58, 0.4)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(px + 28, py + 64);
+  ctx.lineTo(px + pw - 28, py + 64);
+  ctx.stroke();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#8a6a3a';
+  ctx.font = `700 15px ${FONT}`;
+  ctx.fillText('THE KEEPER’S LOGBOOK', px + 28, py + 40);
+  if (pages.length === 0) {
+    ctx.fillStyle = '#3a3222';
+    ctx.font = `italic 20px ${FONT}`;
+    ctx.fillText('Nothing written yet — the night is young.', px + 28, py + 130);
+    ctx.font = `17px ${FONT}`;
+    ctx.fillText('Go and find something worth remembering,', px + 28, py + 168);
+    ctx.fillText('and it will be written down here.', px + 28, py + 194);
+  } else {
+    const page = pages[Math.min(state.logbookPage, pages.length - 1)];
+    ctx.fillStyle = '#3a3222';
+    ctx.font = `700 26px ${FONT}`;
+    ctx.fillText(page.title, px + 28, py + 108);
+    ctx.fillStyle = '#4a4030';
+    ctx.font = `19px ${FONT}`;
+    const lines = wrapText(ctx, page.text, pw - 56);
+    lines.slice(0, 8).forEach((line, i) => {
+      ctx.fillText(line, px + 28, py + 152 + i * 30);
+    });
+    ctx.fillStyle = '#8a6a3a';
+    ctx.font = `700 15px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.fillText(`Page ${state.logbookPage + 1} of ${pages.length}`, px + pw / 2, py + ph - 58);
+    ctx.textAlign = 'left';
+  }
+  ctx.fillStyle = '#8a6a3a';
+  ctx.font = `15px ${FONT}`;
+  ctx.textAlign = 'center';
+  const progress = logbookProgress(state);
+  ctx.fillText(`${progress.written} of ${progress.total} discoveries written  ·  L to close  ·  ← → to turn the pages`, px + pw / 2, py + ph - 26);
+  ctx.textAlign = 'left';
+}
+
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
 
@@ -141,16 +479,19 @@ export function createRenderer(canvas) {
       ctx.fill();
     }
     ctx.globalAlpha = 1;
-    // Moon, full and pale, with soft craters.
+    // Moon, full and pale, with soft craters — and rising: it hangs low
+    // over the bay at dusk and climbs a little higher with every step
+    // of the story, so by the win it stands high above the cliff.
+    const moon = moonPosition(state);
     ctx.fillStyle = '#f5ecd0';
     ctx.beginPath();
-    ctx.arc(150, 96, 34, 0, Math.PI * 2);
+    ctx.arc(moon.x, moon.y, 34, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = 'rgba(203, 180, 130, 0.55)';
     ctx.beginPath();
-    ctx.arc(140, 88, 7, 0, Math.PI * 2);
-    ctx.arc(162, 106, 5, 0, Math.PI * 2);
-    ctx.arc(156, 82, 4, 0, Math.PI * 2);
+    ctx.arc(moon.x - 10, moon.y - 8, 7, 0, Math.PI * 2);
+    ctx.arc(moon.x + 12, moon.y + 10, 5, 0, Math.PI * 2);
+    ctx.arc(moon.x + 6, moon.y - 14, 4, 0, Math.PI * 2);
     ctx.fill();
     // Slow clouds.
     ctx.fillStyle = 'rgba(232, 160, 106, 0.28)';
@@ -853,16 +1194,17 @@ export function createRenderer(canvas) {
   }
 
   function drawObjective(state) {
-    // Seven steps now: key, note, lens, the glass in the telescope, the
-    // bell rung true, the oil fetched, the lamp lit.
-    const done = [state.hasKey, state.noteRead, state.hasLens, state.lensFitted, state.ferrymanHere, state.hasOil, state.lampLit];
-    const labels = ['Key', 'Note', 'Lens', 'Glass', 'Bell', 'Oil', 'Lamp'];
+    // Eight steps now: key, note, lens, the glass in the telescope, the
+    // glass wiped clear with well water, the bell rung true, the oil
+    // fetched, the lamp lit.
+    const done = [state.hasKey, state.noteRead, state.hasLens, state.lensFitted, state.lensClean, state.ferrymanHere, state.hasOil, state.lampLit];
+    const labels = ['Key', 'Note', 'Lens', 'Glass', 'Water', 'Bell', 'Oil', 'Lamp'];
     ctx.font = `600 15px ${FONT}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     let x = 20;
     ctx.fillStyle = 'rgba(20, 24, 36, 0.55)';
-    roundRect(ctx, 12, 10, 640, 34, 10);
+    roundRect(ctx, 12, 10, 780, 34, 10);
     ctx.fill();
     for (let i = 0; i < labels.length; i += 1) {
       ctx.fillStyle = done[i] ? PALETTE.gold : PALETTE.muted;
@@ -900,7 +1242,9 @@ export function createRenderer(canvas) {
         (hotspot.id === 'telescope' && state.lensFitted) ||
         (hotspot.id === 'bell' && state.ferrymanHere) ||
         (hotspot.id === 'ferryman' && state.hasOil) ||
-        (hotspot.id === 'lamp' && state.lampLit);
+        (hotspot.id === 'lamp' && state.lampLit) ||
+        (hotspot.id === 'well' && state.lensClean) ||
+        (hotspot.id === 'cat' && state.keepsakeFound);
       const radius = Math.max(hotspot.w, hotspot.h) * 0.62 + pulse * (hovered ? 10 : 5);
       ctx.save();
       ctx.globalAlpha = hovered ? 0.95 : 0.55 + pulse * 0.25;
@@ -978,6 +1322,9 @@ export function createRenderer(canvas) {
   function drawItemIcon(ctx, itemId, x, y, size) {
     if (itemId === 'key') drawKeyIcon(ctx, x, y, size, PALETTE.gold);
     else if (itemId === 'oil') drawOilIcon(ctx, x, y, size);
+    else if (itemId === 'bucket') drawBucketIcon(ctx, x, y, size);
+    else if (itemId === 'fish') drawFishIcon(ctx, x, y, size);
+    else if (itemId === 'keepsake') drawKeepsakeIcon(ctx, x, y, size);
     else drawLensIcon(ctx, x, y, size);
   }
 
@@ -995,11 +1342,12 @@ export function createRenderer(canvas) {
     ctx.textBaseline = 'alphabetic';
     ctx.fillText('INVENTORY', strip.x + 14, strip.y + 20);
     const owned = world.inventory();
-    // Three pockets now: key, lens and oil. A fitted lens has left the
-    // pocket for the telescope, so a filled strip still reads at a glance.
-    for (let slot = 0; slot < 3; slot += 1) {
-      const slotW = 122;
-      const sx = strip.x + 12 + slot * (slotW + 8);
+    // Four pockets now: key, lens, fish, bucket, oil and keepsake pass
+    // through them, and a fitted lens has left its pocket for the
+    // telescope, so a filled strip still reads at a glance.
+    for (let slot = 0; slot < 4; slot += 1) {
+      const slotW = 92;
+      const sx = strip.x + 12 + slot * (slotW + 6);
       const sy = strip.y + 28;
       ctx.save();
       if (owned[slot]) {
@@ -1009,11 +1357,11 @@ export function createRenderer(canvas) {
         ctx.strokeStyle = PALETTE.hotspot;
         ctx.lineWidth = 1.5;
         ctx.stroke();
-        drawItemIcon(ctx, owned[slot], sx + 20, sy + 20, 30);
+        drawItemIcon(ctx, owned[slot], sx + 16, sy + 20, 26);
         const item = ITEMS.find((entry) => entry.id === owned[slot]);
         ctx.fillStyle = PALETTE.text;
-        ctx.font = `600 13px ${FONT}`;
-        ctx.fillText(item.name, sx + 38, sy + 25);
+        ctx.font = `600 12px ${FONT}`;
+        ctx.fillText(item.name, sx + 32, sy + 25);
       } else {
         ctx.setLineDash([5, 5]);
         ctx.strokeStyle = 'rgba(168, 168, 158, 0.6)';
@@ -1043,10 +1391,11 @@ export function createRenderer(canvas) {
     ctx.font = `18px ${FONT}`;
     ctx.fillText('Click the glowing hotspots. Find the key, read the note,', FIELD.width / 2, 326);
     ctx.fillText('fit the lens, ring the bell true — and light the lamp before the ships come in.', FIELD.width / 2, 352);
+    ctx.fillText('Feed the keeper’s cat, mind the well behind the cottage, and press L to read her logbook.', FIELD.width / 2, 378);
     const pulse = 0.6 + 0.4 * Math.sin(state.time * 3);
     ctx.fillStyle = `rgba(255, 215, 106, ${pulse})`;
     ctx.font = `700 22px ${FONT}`;
-    ctx.fillText('Click anywhere to begin  ·  Keys 1–8 pick a hotspot  ·  M mutes', FIELD.width / 2, 408);
+    ctx.fillText('Click anywhere to begin  ·  Keys 1–9 and 0 pick a hotspot  ·  L logbook  ·  M mutes', FIELD.width / 2, 408);
   }
 
   function drawWin(world, state) {
@@ -1062,13 +1411,17 @@ export function createRenderer(canvas) {
     ctx.font = `17px ${FONT}`;
     ctx.fillStyle = PALETTE.muted;
     ctx.fillText(`Solved in ${state.steps} clicks. Press R to play again, M to mute.`, FIELD.width / 2, 330);
+    if (state.keepsakeShown) {
+      ctx.fillStyle = PALETTE.text;
+      ctx.fillText('Bramble curls by the fire, and the keeper’s little brass locket is safe in her pocket once more.', FIELD.width / 2, 364);
+    }
   }
 
   function drawControlsHint() {
     ctx.textAlign = 'right';
     ctx.fillStyle = 'rgba(242, 239, 228, 0.65)';
     ctx.font = `13px ${FONT}`;
-    ctx.fillText('1–8 hotspots · T talk · Enter use · R restart · M mute', FIELD.width - 16, FIELD.height - 8);
+    ctx.fillText('1–8 hotspots · 9 well · 0 cat · T talk · L logbook · Enter use · R restart · M mute', FIELD.width - 16, FIELD.height - 8);
   }
 
   return {
@@ -1077,17 +1430,21 @@ export function createRenderer(canvas) {
       fit();
       ctx.clearRect(0, 0, FIELD.width, FIELD.height);
       drawSky(state);
+      drawDriftClouds(ctx, state);
       drawSea(state);
       drawFerryBoat(state);
       drawFarLight(state);
       drawGround(state);
+      drawWell(ctx, state);
       drawCottage(state);
+      drawFireflies(ctx, state);
       drawBellPost(state);
       drawChest(state);
       drawBoat(state);
       drawTelescope(state);
       drawLighthouse(state);
       drawKeeper(state);
+      drawCat(ctx, state);
       drawFerryman(state);
       drawObjective(state);
       if (screen !== SCREEN_TITLE) drawHotspots(state);
@@ -1097,6 +1454,7 @@ export function createRenderer(canvas) {
       drawControlsHint();
       if (screen === SCREEN_TITLE) drawTitle(state);
       if (screen === SCREEN_WIN) drawWin(world, state);
+      if (state.logbookOpen) drawLogbookOverlay(ctx, state);
     },
   };
 }
