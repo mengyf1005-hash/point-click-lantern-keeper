@@ -45,6 +45,7 @@ export const PALETTE = {
  * keeper, telescope, bell, ferryman. The ferryman's ring only answers
  * once he has rowed in; until then his hotspot stays out of the way.
  */
+// Keys 9 and 0 answer the well and the cat, which sit after the first eight.
 export const HOTSPOTS = [
   {
     id: 'boat',
@@ -102,15 +103,33 @@ export const HOTSPOTS = [
     x: 636, y: 468, w: 112, h: 152,
     icon: 'ferryman',
   },
+  {
+    id: 'well',
+    label: 'Old well',
+    hint: 'A stone well behind the cottage, its bucket hanging ready.',
+    x: 30, y: 458, w: 92, h: 122,
+    icon: 'well',
+  },
+  {
+    id: 'cat',
+    label: 'Bramble the cat',
+    hint: 'The keeper’s cat, hungry and watchful. She knows the cliff’s secrets.',
+    x: 330, y: 556, w: 140, h: 64,
+    icon: 'cat',
+  },
 ];
 
 /** The three inventory objects. The note is read, never carried. The lens
  * leaves the pocket once it is fitted into the telescope; the oil arrives
  * with the ferryman and is spent lighting the lamp. */
+// The fish, the bucket and the keepsake join the strip for a little while, each on its way somewhere else.
 export const ITEMS = [
   { id: 'key', name: 'Brass Key', blurb: 'Warm from the sun. It fits the cottage door.' },
   { id: 'lens', name: 'Glass Lens', blurb: 'A flawless lens, wrapped in oilcloth.' },
   { id: 'oil', name: 'Lamp Oil', blurb: 'A brass can of lamp oil, warm from the ferry.' },
+  { id: 'fish', name: 'Silver Fish', blurb: 'A small silver fish, fresh from the morning’s catch.' },
+  { id: 'bucket', name: 'Bucket', blurb: 'A wooden bucket, brimming with cold well water.' },
+  { id: 'keepsake', name: 'Brass Locket', blurb: 'The keeper’s little brass locket, buried safe and sound.' },
 ];
 
 /** What the keeper says, by how far the player has got. */
@@ -144,6 +163,8 @@ export const KEEPER_MEMORY = {
   afterFerry: '“Tobin brought the oil himself. He only rows for a bell that rings true.”',
   afterOil: '“Oil in hand, and Tobin ashore — this is the closest the bay has been to light in a week.”',
   telescopeDone: '“The telescope remembers the far light. Count slow, traveller — the flashes do not hurry.”',
+  fogged: '“Sea mist on the glass — it happens every dusk. Draw a bucket from the well behind the cottage and wipe it clean, then look through it again.”',
+  bucketReady: '“You have the water — good. Now wipe the glass clean and look through it. The far light will not wait all night.”',
 };
 
 /** What the keeper says when the player clicks empty water or sky: a nudge
@@ -194,6 +215,14 @@ export const DIALOGUE = {
   bellDone: 'The bell has done its work. The ferry is already here.',
   ferryEmpty: 'The jetty stands empty, the water flat and waiting. No ferry yet — the bell has not called it.',
   ferryArrives: 'A horn sounds across the water! The ferry draws in, and Tobin steps ashore with a brass can of lamp oil.',
+  boatFish: 'Under the loose plank, tucked where the key had been: a small silver fish, fresh from the morning’s catch. Bramble will want this.',
+  wellEarly: 'The old well stands quiet behind the cottage, its bucket hanging ready. There is no call for water yet — the glass is still dry.',
+  wellDraw: 'You lower the bucket and draw it up, brimming and cold. The sea mist will not stand against clean well water.',
+  wellAgain: 'The bucket is already in your hand, sloshing gently. One bucket is all the glass needs.',
+  wellDone: 'The well rope sways, empty. Its work is done for tonight.',
+  telescopeFogged: 'The glass is fogged with sea mist — the far light is only a smudge. The keeper says to draw a bucket from the well and wipe it clean.',
+  telescopeWipe: 'You wipe the glass with clean well water, and the far light snaps into focus, sharp as a star. Now it can be counted.',
+  wellHint: '“The telescope glass is fogged — draw a bucket from the well behind the cottage and wipe it clean, then look again.”',
 };
 
 /** The telescope's answer, with the count written out as a number so the
