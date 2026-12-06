@@ -10,6 +10,9 @@
 // progresses, and she judges the bell's count when asked.
 
 import { DIALOGUE, FERRYMAN_LINES, HINT_LINES, HOTSPOTS, INTRO_LINE, KEEPER_LINES, KEEPER_MEMORY, NOTE_TEXT, SIGNAL_MAX_FLASHES, SIGNAL_MIN_FLASHES, WIN_LINE, telescopeLookLine } from './config.js';
+import { CAT_DIG_SPOT, CAT_LINES, createCat, resetCat, updateCat } from './cat.js';
+import { logbookLatestPage, syncLogbook } from './logbook.js';
+import { createSkyExtras, updateSkyExtras } from './sky.js';
 
 /** Sound events the boot layer turns into audio. */
 export const SFX_CLICK = 'click';
@@ -21,6 +24,9 @@ export const SFX_FANFARE = 'fanfare';
 export const SFX_BELL = 'bell';
 export const SFX_HORN = 'horn';
 export const SFX_GLASS = 'glass';
+export const SFX_MEOW = 'meow';
+export const SFX_PURR = 'purr';
+export const SFX_SPLASH = 'splash';
 
 export function createWorld(seedRandom) {
   const random = seedRandom;
@@ -40,6 +46,9 @@ export function createWorld(seedRandom) {
   // The first shooting star is scheduled from the same seeded stream, so a
   // given seed's sky keeps the same shooting-star rhythm.
   const firstShootingAt = 9 + random.next() * 18;
+  // The high clouds and fireflies come last from the seeded stream, so
+  // the stars, gulls and signal drawn before them never change.
+  const skyExtras = createSkyExtras(random);
 
   const state = {
     screen: 'title', // 'title' | 'play' | 'win'
@@ -77,11 +86,36 @@ export function createWorld(seedRandom) {
     stars,
     gulls,
     log: [],
+    // The cat thread: Bramble the keeper's cat, her hunger, and the
+    // keepsake she will lead the player to once she has been fed.
+    cat: createCat(),
+    hasFish: false,
+    catFed: false,
+    catLeading: false,
+    keepsakeFound: false,
+    hasKeepsake: false,
+    keepsakeShown: false,
+    // The well thread: the lens fogs with sea mist once it is fitted,
+    // and only clean well water wipes it clear enough to count the
+    // far light's flashes. The bucket is carried until it is used.
+    hasBucket: false,
+    lensFogged: false,
+    lensClean: false,
+    // The keeper's logbook: one page per discovery, in her own voice.
+    logbook: [],
+    logbookOpen: false,
+    logbookPage: 0,
+    // More sky: seeded drifting clouds and fireflies by the cottage.
+    clouds: skyExtras.clouds,
+    fireflies: skyExtras.fireflies,
   };
 
   function say(speaker, line) {
     state.speaker = speaker;
     state.dialogue = line;
+    // Whatever was just said happened because something changed, so the
+    // logbook files any page whose moment has come.
+    syncLogbook(state);
   }
 
   function progress() {
@@ -101,6 +135,16 @@ export function createWorld(seedRandom) {
     // A true count calls the ferry; a short count gets her count back.
     if (state.lampLit) {
       say('Old Maren', KEEPER_LINES[7]);
+      return { sfx: SFX_CLICK };
+    }
+    // A fogged lens comes before any other talk: the keeper will not
+    // count flashes she cannot see, and she knows where the water is.
+    if (state.lensFitted && state.lensFogged) {
+      if (state.hasBucket) {
+        say('Old Maren', KEEPER_MEMORY.bucketReady);
+      } else {
+        say('Old Maren', KEEPER_MEMORY.fogged);
+      }
       return { sfx: SFX_CLICK };
     }
     if (state.signalSeen && state.bellRings > 0 && !state.ferrymanHere) {
@@ -148,8 +192,85 @@ export function createWorld(seedRandom) {
   /** A click on empty water or sky: the keeper nudges the player toward
    * the next step, so a lost traveller is never left guessing. */
   function hint() {
+    // A fogged lens has its own nudge: the well, not the telescope.
+    if (state.lensFitted && state.lensFogged) {
+      say('Old Maren', DIALOGUE.wellHint);
+      return { sfx: SFX_CLICK };
+    }
     say('Old Maren', HINT_LINES[progress()]);
     return { sfx: SFX_CLICK };
+  }
+
+  /** The old well behind the cottage: its bucket is only worth drawing
+   * once the fitted lens has fogged with sea mist. Before that the
+   * well waits; after the wipe, its work is done for the night. */
+  function drawFromWell() {
+    if (!state.lensFitted) {
+      say('Old Maren', DIALOGUE.wellEarly);
+      return { sfx: SFX_CLICK };
+    }
+    if (!state.lensFogged) {
+      say('You', DIALOGUE.wellDone);
+      return { sfx: SFX_CLICK };
+    }
+    if (state.hasBucket) {
+      say('You', DIALOGUE.wellAgain);
+      return { sfx: SFX_CLICK };
+    }
+    state.hasBucket = true;
+    say('You', DIALOGUE.wellDraw);
+    return { sfx: SFX_SPLASH, got: 'bucket' };
+  }
+
+  /** Bramble the cat, in the order she warms to a stranger: wary, then
+   * hungry for a fish, then fed and grateful, then leading the way to
+   * the buried keepsake, and at last carrying it home to the keeper
+   * herself. Each visit moves her one step along. */
+  function petTheCat() {
+    if (!state.catFed) {
+      if (state.hasFish) {
+        state.hasFish = false;
+        state.catFed = true;
+        state.cat.mood = 'fed';
+        say('You', CAT_LINES.fed);
+        return { sfx: SFX_PURR, got: 'fed' };
+      }
+      if (state.cat.mood === 'wary') {
+        state.cat.mood = 'hungry';
+        say('You', CAT_LINES.wary);
+        return { sfx: SFX_MEOW };
+      }
+      say('Old Maren', CAT_LINES.hungry);
+      return { sfx: SFX_MEOW };
+    }
+    if (!state.catLeading) {
+      state.catLeading = true;
+      state.cat.mood = 'leading';
+      say('You', CAT_LINES.leads);
+      return { sfx: SFX_MEOW };
+    }
+    if (!state.keepsakeFound) {
+      // She only digs once she has actually arrived at the loose earth:
+      // until then she is still trotting, and the player should follow.
+      if (Math.abs(state.cat.x - CAT_DIG_SPOT) >= 8) {
+        say('You', CAT_LINES.waiting);
+        return { sfx: SFX_MEOW };
+      }
+      state.keepsakeFound = true;
+      state.hasKeepsake = true;
+      state.cat.mood = 'found';
+      say('You', CAT_LINES.digs);
+      return { sfx: SFX_PICKUP, got: 'keepsake' };
+    }
+    if (state.hasKeepsake) {
+      state.hasKeepsake = false;
+      state.keepsakeShown = true;
+      state.cat.mood = 'delivered';
+      say('Old Maren', CAT_LINES.delivers);
+      return { sfx: SFX_PAGE };
+    }
+    say('You', CAT_LINES.after);
+    return { sfx: SFX_PURR };
   }
 
   function clickHotspot(id) {
@@ -158,6 +279,13 @@ export function createWorld(seedRandom) {
     if (id === 'keeper') return talkToKeeper();
     if (id === 'boat') {
       if (state.hasKey) {
+        // A second search of the rowboat finds what the tide left
+        // behind: a small silver fish, meant for a hungry cat.
+        if (!state.hasFish && !state.catFed) {
+          state.hasFish = true;
+          say('You', DIALOGUE.boatFish);
+          return { sfx: SFX_PICKUP, got: 'fish' };
+        }
         say('You', DIALOGUE.boatDone);
         return { sfx: SFX_CLICK };
       }
@@ -198,6 +326,19 @@ export function createWorld(seedRandom) {
           say('You', DIALOGUE.telescopeAfterFerry);
           return { sfx: SFX_CLICK };
         }
+        // The fitted lens fogs with sea mist at dusk: it must be wiped
+        // with clean well water before the far light can be counted.
+        if (state.lensFogged) {
+          if (state.hasBucket) {
+            state.hasBucket = false;
+            state.lensFogged = false;
+            state.lensClean = true;
+            say('You', DIALOGUE.telescopeWipe);
+            return { sfx: SFX_GLASS };
+          }
+          say('Old Maren', DIALOGUE.telescopeFogged);
+          return { sfx: SFX_CLICK };
+        }
         if (!state.signalSeen) {
           state.signalSeen = true;
           say('You', telescopeLookLine(state.signalFlashes));
@@ -211,6 +352,8 @@ export function createWorld(seedRandom) {
         return { sfx: SFX_LOCKED };
       }
       state.lensFitted = true;
+      // The glass fogs with sea mist the moment it is fitted at dusk.
+      state.lensFogged = true;
       say('You', DIALOGUE.telescopeFit);
       return { sfx: SFX_GLASS };
     }
@@ -258,6 +401,8 @@ export function createWorld(seedRandom) {
       say('Old Maren', DIALOGUE.lampLit);
       return { sfx: SFX_FANFARE, won: true };
     }
+    if (id === 'well') return drawFromWell();
+    if (id === 'cat') return petTheCat();
     return { sfx: SFX_CLICK };
   }
 
@@ -283,6 +428,19 @@ export function createWorld(seedRandom) {
       say('Old Maren', NOTE_TEXT);
       return { sfx: SFX_PAGE };
     },
+    /** Open the keeper's logbook on its latest page, or close it. */
+    toggleLogbook() {
+      state.logbookOpen = !state.logbookOpen;
+      if (state.logbookOpen) state.logbookPage = logbookLatestPage(state);
+      return { sfx: SFX_PAGE };
+    },
+    /** Turn the logbook a page, staying inside the pages written so far. */
+    turnLogbook(dir) {
+      if (!state.logbookOpen) return null;
+      const last = logbookLatestPage(state);
+      state.logbookPage = Math.min(last, Math.max(0, state.logbookPage + dir));
+      return { sfx: SFX_PAGE };
+    },
     start() {
       if (state.started) return;
       state.started = true;
@@ -303,6 +461,19 @@ export function createWorld(seedRandom) {
       state.ferrymanHere = false;
       state.ferrymanTalks = 0;
       state.hasOil = false;
+      state.hasFish = false;
+      state.catFed = false;
+      state.catLeading = false;
+      state.keepsakeFound = false;
+      state.hasKeepsake = false;
+      state.keepsakeShown = false;
+      state.hasBucket = false;
+      state.lensFogged = false;
+      state.lensClean = false;
+      state.logbook = [];
+      state.logbookOpen = false;
+      state.logbookPage = 0;
+      resetCat(state.cat);
       state.shooting = null;
       state.nextShooting = firstShootingAt;
       state.gullStartle = 0;
@@ -319,6 +490,9 @@ export function createWorld(seedRandom) {
      * shooting stars. A startled gull flies three times as fast. */
     step(dt) {
       state.time += dt;
+      // Bramble walks her patch, and the clouds and fireflies drift and blink.
+      updateCat(state, dt);
+      updateSkyExtras(state, dt);
       if (state.lampLit) state.beamAngle += dt * 0.5;
       if (state.gullStartle > 0) state.gullStartle = Math.max(0, state.gullStartle - dt);
       if (state.bellSwing > 0) state.bellSwing = Math.max(0, state.bellSwing - dt * 0.8);
@@ -350,7 +524,12 @@ export function createWorld(seedRandom) {
       if (state.hasKey) items.push('key');
       // The lens leaves the pocket once it is fitted in the telescope.
       if (state.hasLens && !state.lensFitted) items.push('lens');
+      // The fish is carried only until Bramble eats it; the bucket only
+      // until the glass is wiped; the locket only until it is home.
+      if (state.hasFish) items.push('fish');
+      if (state.hasBucket) items.push('bucket');
       if (state.hasOil) items.push('oil');
+      if (state.hasKeepsake) items.push('keepsake');
       return items;
     },
     winLine: WIN_LINE,
