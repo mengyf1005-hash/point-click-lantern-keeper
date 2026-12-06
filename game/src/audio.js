@@ -1,10 +1,15 @@
 // WebAudio synthesis only: no audio files, nothing fetched. Every sound is a
 // few oscillators and a short noise burst, built on the first user gesture
 // (browsers block audio before one). Screenshot mode never starts audio.
+import { MUSIC_BOX_BEAT, MUSIC_BOX_MELODY, MUSIC_BOX_REST_BEATS } from './melody.js';
 
 let context = null;
 let muted = false;
 let ambientNodes = null;
+// The music box: a timer that plays the tune one note at a time, and
+// which note of the tune is playing now.
+let musicTimer = null;
+let musicIndex = 0;
 
 function audio() {
   if (typeof window === 'undefined') return null;
@@ -125,6 +130,51 @@ export function createAudio() {
       // off the cliff at the bell's toll.
       tone({ frequency: 1200, end: 800, type: 'sawtooth', dur: 0.12, gain: 0.04 });
       tone({ frequency: 1100, end: 700, type: 'sawtooth', at: 0.14, dur: 0.12, gain: 0.04 });
+    },
+    meow() {
+      // A cat's greeting: up, then down, in one soft breath.
+      tone({ frequency: 620, end: 980, type: 'sine', dur: 0.28, gain: 0.07 });
+      tone({ frequency: 980, end: 540, type: 'sine', at: 0.26, dur: 0.3, gain: 0.06 });
+    },
+    purr() {
+      // A low trill of short warm pulses, like a kettle on the boil.
+      [0, 0.12, 0.24, 0.36, 0.48].forEach((at, i) => {
+        tone({ frequency: 92 + (i % 2) * 6, type: 'triangle', at, dur: 0.1, gain: 0.055 });
+      });
+    },
+    splash() {
+      // A bucket drawn from a well: a soft splash and a low drop.
+      noiseBurst({ dur: 0.4, gain: 0.07, frequency: 700 });
+      tone({ frequency: 300, end: 120, type: 'sine', dur: 0.35, gain: 0.06 });
+      tone({ frequency: 520, end: 260, type: 'sine', at: 0.08, dur: 0.2, gain: 0.03 });
+    },
+    startMusicBox() {
+      // The music-box lullaby, one note at a time, on a timer: a soft
+      // sine for the note, a faint octave above it for the shimmer, and
+      // a breath of quiet before the tune plays again. It stops itself
+      // when muted, and starts again when the game asks it to.
+      if (musicTimer !== null || muted) return;
+      musicIndex = 0;
+      const playStep = () => {
+        if (musicIndex >= MUSIC_BOX_MELODY.length) {
+          musicIndex = 0;
+          musicTimer = setTimeout(playStep, MUSIC_BOX_BEAT * MUSIC_BOX_REST_BEATS * 1000);
+          return;
+        }
+        const [frequency, beats] = MUSIC_BOX_MELODY[musicIndex];
+        musicIndex += 1;
+        const dur = beats * MUSIC_BOX_BEAT;
+        tone({ frequency, type: 'sine', dur: dur * 0.95, gain: 0.06 });
+        tone({ frequency: frequency * 2, type: 'sine', at: 0.01, dur: dur * 0.5, gain: 0.018 });
+        tone({ frequency: frequency * 3, type: 'sine', at: 0.02, dur: dur * 0.3, gain: 0.008 });
+        musicTimer = setTimeout(playStep, dur * 1000);
+      };
+      playStep();
+    },
+    stopMusicBox() {
+      if (musicTimer === null) return;
+      clearTimeout(musicTimer);
+      musicTimer = null;
     },
     startAmbient() {
       const ctx = audio();
