@@ -8,7 +8,7 @@
 import { STEP } from './config.js';
 import { createRandom } from './random.js';
 import { createAudio } from './audio.js';
-import { createWorld, SFX_CLICK, SFX_DOOR, SFX_FANFARE, SFX_LOCKED, SFX_PAGE, SFX_PICKUP } from './world.js';
+import { createWorld, SFX_BELL, SFX_CLICK, SFX_DOOR, SFX_FANFARE, SFX_GLASS, SFX_HORN, SFX_LOCKED, SFX_PAGE, SFX_PICKUP } from './world.js';
 import { ACTION_CONFIRM, ACTION_MUTE, ACTION_RESTART, createInput } from './input.js';
 import { createRenderer, SCREEN_PLAY, SCREEN_TITLE, SCREEN_WIN } from './render.js';
 import { stageShot } from './shots.js';
@@ -32,6 +32,13 @@ function playSfx(name) {
   else if (name === SFX_DOOR) audio.door();
   else if (name === SFX_PAGE) audio.page();
   else if (name === SFX_FANFARE) audio.fanfare();
+  else if (name === SFX_BELL) {
+    audio.bell();
+    // The toll scatters the gulls: a startled cry over the water.
+    audio.gull();
+  }
+  else if (name === SFX_HORN) audio.horn();
+  else if (name === SFX_GLASS) audio.glass();
   else if (name === SFX_CLICK) audio.click();
 }
 
@@ -62,7 +69,7 @@ function runGame() {
     audio.startAmbient();
     world.start();
     screen = SCREEN_PLAY;
-    announce('Playing. Find the key, read the note, light the lamp.');
+    announce('Playing. Find the key, read the note, fit the lens, ring the bell true, light the lamp.');
   }
 
   function handleInput() {
@@ -89,7 +96,14 @@ function runGame() {
       screen = SCREEN_TITLE;
       return;
     }
-    if (!taken.clicked) return;
+    if (!taken.clicked) {
+      // A click on empty water or sky: the keeper offers a hint about
+      // the next step, and the game carries on.
+      const hint = world.hint();
+      if (hint) playSfx(hint.sfx);
+      announce(`${world.state.speaker}: ${world.state.dialogue}`);
+      return;
+    }
     const result = world.clickHotspot(taken.clicked);
     if (result) playSfx(result.sfx);
     if (result && result.won) {
