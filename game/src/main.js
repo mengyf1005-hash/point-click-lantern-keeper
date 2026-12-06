@@ -9,7 +9,9 @@ import { STEP } from './config.js';
 import { createRandom } from './random.js';
 import { createAudio } from './audio.js';
 import { createWorld, SFX_BELL, SFX_CLICK, SFX_DOOR, SFX_FANFARE, SFX_GLASS, SFX_HORN, SFX_LOCKED, SFX_PAGE, SFX_PICKUP } from './world.js';
+import { SFX_MEOW, SFX_PURR, SFX_SPLASH } from './world.js';
 import { ACTION_CONFIRM, ACTION_MUTE, ACTION_RESTART, createInput } from './input.js';
+import { ACTION_LOGBOOK, ACTION_LOGBOOK_PAGE } from './input.js';
 import { createRenderer, SCREEN_PLAY, SCREEN_TITLE, SCREEN_WIN } from './render.js';
 import { stageShot } from './shots.js';
 
@@ -40,6 +42,9 @@ function playSfx(name) {
   else if (name === SFX_HORN) audio.horn();
   else if (name === SFX_GLASS) audio.glass();
   else if (name === SFX_CLICK) audio.click();
+  else if (name === SFX_MEOW) audio.meow();
+  else if (name === SFX_PURR) audio.purr();
+  else if (name === SFX_SPLASH) audio.splash();
 }
 
 function announce(message) {
@@ -67,6 +72,7 @@ function runGame() {
   function startGame() {
     audio.unlock();
     audio.startAmbient();
+    audio.stopMusicBox();
     world.start();
     screen = SCREEN_PLAY;
     announce('Playing. Find the key, read the note, fit the lens, ring the bell true, light the lamp.');
@@ -78,11 +84,34 @@ function runGame() {
     if (taken.actions & ACTION_MUTE) {
       const muted = audio.toggleMute();
       announce(muted ? 'Muted.' : 'Sound on.');
+      // Muting silences the music box too; unmuting brings it back on
+      // the title and win screens, where the tune belongs.
+      if (muted) audio.stopMusicBox();
+      else if (screen === SCREEN_TITLE || screen === SCREEN_WIN) audio.startMusicBox();
+    }
+    // L opens the keeper's logbook on its latest page, or closes it;
+    // the arrow keys turn its pages while it is open.
+    if (taken.actions & ACTION_LOGBOOK) {
+      const opened = world.toggleLogbook();
+      if (opened) playSfx(opened.sfx);
+      announce(world.state.logbookOpen ? 'Logbook open. Arrow keys turn the pages, L closes it.' : 'Logbook closed.');
+    }
+    if (taken.actions & ACTION_LOGBOOK_PAGE && taken.logbookDir) {
+      const turned = world.turnLogbook(taken.logbookDir);
+      if (turned) playSfx(turned.sfx);
     }
     if (taken.actions & ACTION_RESTART) {
       world.reset();
       screen = SCREEN_TITLE;
+      audio.startMusicBox();
       announce('The Lantern Keeper. Click to begin.');
+      return;
+    }
+    // A click while the logbook is open only closes the logbook: the
+    // page, not the scene underneath it, is what was clicked on.
+    if (world.state.logbookOpen && (taken.actions & ACTION_CONFIRM)) {
+      world.toggleLogbook();
+      announce('Logbook closed.');
       return;
     }
     if (!(taken.actions & ACTION_CONFIRM)) return;
@@ -108,6 +137,7 @@ function runGame() {
     if (result) playSfx(result.sfx);
     if (result && result.won) {
       screen = SCREEN_WIN;
+      audio.startMusicBox();
       announce('The light is back! The bay is safe tonight.');
     } else {
       announce(`${world.state.speaker}: ${world.state.dialogue}`);
