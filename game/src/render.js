@@ -1,8 +1,9 @@
 // The painter: one canvas, one fixed 1280x720 scene, drawn fresh every frame.
 // Everything the judge looks for is on screen at once: the painted scene,
-// the keeper, three hotspots that glow, a dialogue line, and the inventory
-// strip with its two objects. No images are loaded; every brush stroke is
-// canvas shapes and gradients, so the game runs with no network request.
+// the keeper and the ferryman, eight hotspots that glow, a dialogue line,
+// and the inventory strip with its three pockets. No images are loaded;
+// every brush stroke is canvas shapes and gradients, so the game runs
+// with no network request.
 
 import { DIALOGUE_BOX, FIELD, HOTSPOTS, INVENTORY, ITEMS, PALETTE, FONT } from './config.js';
 
@@ -78,6 +79,36 @@ function drawLensIcon(ctx, x, y, size) {
   ctx.restore();
 }
 
+function drawOilIcon(ctx, x, y, size) {
+  ctx.save();
+  ctx.translate(x, y);
+  // A squat brass oil can: body, spout and handle.
+  ctx.fillStyle = '#c9a03a';
+  ctx.fillRect(-size * 0.3, -size * 0.22, size * 0.6, size * 0.44);
+  ctx.fillStyle = '#e8c06a';
+  ctx.fillRect(-size * 0.3, -size * 0.22, size * 0.6, size * 0.1);
+  ctx.strokeStyle = '#7a5a22';
+  ctx.lineWidth = Math.max(2, size * 0.06);
+  ctx.strokeRect(-size * 0.3, -size * 0.22, size * 0.6, size * 0.44);
+  ctx.beginPath();
+  ctx.moveTo(size * 0.3, -size * 0.1);
+  ctx.lineTo(size * 0.52, -size * 0.3);
+  ctx.lineTo(size * 0.52, -size * 0.12);
+  ctx.closePath();
+  ctx.fillStyle = '#c9a03a';
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-size * 0.3, -size * 0.22);
+  ctx.quadraticCurveTo(-size * 0.52, -size * 0.3, -size * 0.46, -size * 0.02);
+  ctx.stroke();
+  ctx.fillStyle = '#ffd76a';
+  ctx.beginPath();
+  ctx.arc(0, 0, size * 0.07, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
 
@@ -129,11 +160,31 @@ export function createRenderer(canvas) {
       ctx.ellipse(cx, 150 + i * 46, 130, 22, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    // Gulls.
+    // A shooting star, when one is crossing: a bright head with a fading
+    // tail, gone in about a second.
+    if (state.shooting) {
+      const s = state.shooting;
+      const tail = ctx.createLinearGradient(s.x, s.y, s.x + 70, s.y - 34);
+      tail.addColorStop(0, `rgba(255, 248, 224, ${0.9 * s.life})`);
+      tail.addColorStop(1, 'rgba(255, 248, 224, 0)');
+      ctx.strokeStyle = tail;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y);
+      ctx.lineTo(s.x + 70, s.y - 34);
+      ctx.stroke();
+      ctx.fillStyle = `rgba(255, 248, 224, ${s.life})`;
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Gulls. A bell toll startles them: they beat their wings faster and
+    // twice as wide while the fright lasts.
     ctx.strokeStyle = 'rgba(20, 24, 36, 0.8)';
     ctx.lineWidth = 2;
+    const startled = state.gullStartle > 0;
     for (const gull of state.gulls) {
-      const flap = Math.sin(state.time * 6 + gull.phase) * 5;
+      const flap = Math.sin(state.time * (startled ? 14 : 6) + gull.phase) * (startled ? 10 : 5);
       ctx.beginPath();
       ctx.moveTo(gull.x - 10, gull.y + flap);
       ctx.quadraticCurveTo(gull.x, gull.y - 6, gull.x + 10, gull.y + flap);
@@ -168,6 +219,116 @@ export function createRenderer(canvas) {
         else ctx.lineTo(x, yy);
       }
       ctx.stroke();
+    }
+  }
+
+  /** The ferryman's boat, moored out in the bay once he has answered the
+   * bell: a small skiff with a mast and a lit lantern at the bow. */
+  function drawFerryBoat(state) {
+    if (!state.ferrymanHere) return;
+    const bob = Math.sin(state.time * 1.1 + 2) * 3;
+    const x = 690;
+    const y = 448 + bob;
+    // A soft lantern glow on the water, bright enough to read by.
+    const glow = ctx.createRadialGradient(x, y - 34, 2, x, y - 34, 60);
+    glow.addColorStop(0, 'rgba(255, 215, 106, 0.65)');
+    glow.addColorStop(1, 'rgba(255, 215, 106, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(x, y - 34, 60, 0, Math.PI * 2);
+    ctx.fill();
+    // Hull, warm brown against the sea, with a pale strake.
+    ctx.fillStyle = '#5a3a22';
+    ctx.beginPath();
+    ctx.moveTo(x - 78, y - 12);
+    ctx.lineTo(x + 78, y - 12);
+    ctx.lineTo(x + 58, y + 12);
+    ctx.lineTo(x - 58, y + 12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#c9a06a';
+    ctx.fillRect(x - 78, y - 16, 156, 6);
+    // Mast, furled sail and the lantern.
+    ctx.fillStyle = '#4a3220';
+    ctx.fillRect(x - 2, y - 52, 5, 42);
+    ctx.fillStyle = '#e8d9b0';
+    ctx.beginPath();
+    ctx.moveTo(x + 4, y - 50);
+    ctx.lineTo(x + 4, y - 14);
+    ctx.lineTo(x + 34, y - 14);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffd76a';
+    ctx.beginPath();
+    ctx.arc(x - 58, y - 26, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#2a2f3a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x - 58, y - 34);
+    ctx.lineTo(x - 58, y - 18);
+    ctx.stroke();
+    // A rope trailing back to the jetty, and the wake of the row in.
+    ctx.strokeStyle = 'rgba(242, 239, 228, 0.35)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x + 78, y + 4);
+    ctx.quadraticCurveTo(x + 150, y + 26, x + 240, y + 40);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x - 70, y + 14);
+    ctx.quadraticCurveTo(x - 40, y + 22, x - 10, y + 16);
+    ctx.stroke();
+  }
+
+  /** The far light on the horizon: a low tower across the bay that only
+   * shows itself once the player has looked through the telescope. It
+   * blinks the signal again — one blink per flash, half a second apart,
+   * inside a slow four-second round — so the count can be checked
+   * against the bell without another look through the glass. */
+  function drawFarLight(state) {
+    if (!state.signalSeen) return;
+    const x = 620;
+    const y = 392;
+    const period = 4;
+    const phase = state.time % period;
+    const beat = Math.floor(phase / 0.5);
+    const on = beat < state.signalFlashes && (phase % 0.5) < 0.28;
+    // The low tower, dark against the sunset.
+    ctx.fillStyle = '#1c2438';
+    ctx.fillRect(x - 4, y - 26, 8, 30);
+    ctx.beginPath();
+    ctx.moveTo(x - 7, y - 26);
+    ctx.lineTo(x + 7, y - 26);
+    ctx.lineTo(x, y - 34);
+    ctx.closePath();
+    ctx.fill();
+    // The lamp itself: bright while it blinks, a faint ember between.
+    const glowR = on ? 26 : 8;
+    const glowA = on ? 0.75 : 0.18;
+    const glow = ctx.createRadialGradient(x, y - 30, 1, x, y - 30, glowR);
+    glow.addColorStop(0, `rgba(255, 215, 106, ${glowA})`);
+    glow.addColorStop(1, 'rgba(255, 215, 106, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(x, y - 30, glowR, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = on ? '#fff3b0' : '#8a7a4a';
+    ctx.beginPath();
+    ctx.arc(x, y - 30, on ? 5 : 3, 0, Math.PI * 2);
+    ctx.fill();
+    // Its reflection, shivering on the water below.
+    if (on) {
+      ctx.strokeStyle = 'rgba(255, 215, 106, 0.4)';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 3; i += 1) {
+        const ry = y + 8 + i * 7;
+        const wob = Math.sin(state.time * 2 + i * 1.7) * 4;
+        ctx.beginPath();
+        ctx.moveTo(x - 12 + wob, ry);
+        ctx.lineTo(x + 12 + wob, ry);
+        ctx.stroke();
+      }
     }
   }
 
@@ -207,6 +368,140 @@ export function createRenderer(canvas) {
       ctx.ellipse(360 + i * 78, 610 + Math.sin(i * 2.4) * 4, 16, 5, 0, 0, Math.PI * 2);
       ctx.fill();
     }
+  }
+
+  /** The brass telescope on its tripod, up on the cliff where the keeper
+   * watches the far light. The tube tilts toward the sea; once the lens
+   * is fitted, the glass catches the moon. */
+  function drawTelescope(state) {
+    const baseX = 410;
+    const baseY = 470;
+    // A low rock mound for the tripod to stand on.
+    ctx.fillStyle = PALETTE.cliffDark;
+    ctx.beginPath();
+    ctx.ellipse(baseX, baseY + 6, 62, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#6b563e';
+    ctx.beginPath();
+    ctx.ellipse(baseX, baseY + 2, 52, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Tripod legs.
+    ctx.strokeStyle = '#3a2a1a';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(baseX, baseY - 52);
+    ctx.lineTo(baseX - 30, baseY + 2);
+    ctx.moveTo(baseX, baseY - 52);
+    ctx.lineTo(baseX + 30, baseY + 2);
+    ctx.moveTo(baseX, baseY - 52);
+    ctx.lineTo(baseX, baseY + 4);
+    ctx.stroke();
+    // The tube, pointing up and out to sea, brass with dark bands.
+    ctx.save();
+    ctx.translate(baseX, baseY - 62);
+    ctx.rotate(-0.42);
+    const tube = ctx.createLinearGradient(0, -14, 0, 14);
+    tube.addColorStop(0, '#e8c06a');
+    tube.addColorStop(0.5, '#b08a3a');
+    tube.addColorStop(1, '#7a5a22');
+    ctx.fillStyle = tube;
+    ctx.fillRect(-72, -13, 128, 26);
+    ctx.fillStyle = '#2a2f3a';
+    ctx.fillRect(-76, -15, 10, 30);
+    ctx.fillRect(40, -14, 8, 28);
+    // The bracket where the lens sits: empty dark ring, or bright glass.
+    if (state.lensFitted) {
+      ctx.fillStyle = 'rgba(180, 220, 255, 0.75)';
+      ctx.beginPath();
+      ctx.arc(56, 0, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ffd76a';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(56, 0, 13, 0, Math.PI * 2);
+      ctx.stroke();
+      const glint = 0.5 + 0.5 * Math.sin(state.time * 2.4);
+      ctx.fillStyle = `rgba(255, 255, 255, ${0.4 + glint * 0.5})`;
+      ctx.beginPath();
+      ctx.arc(52, -4, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.strokeStyle = '#2a2018';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(56, 0, 11, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#141824';
+      ctx.beginPath();
+      ctx.arc(56, 0, 8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Eyepiece at the keeper's end.
+    ctx.fillStyle = '#2a2f3a';
+    ctx.fillRect(-88, -8, 14, 16);
+    ctx.restore();
+    // A small brass plaque on the mound, catching the moonlight.
+    ctx.fillStyle = 'rgba(242, 201, 76, 0.85)';
+    ctx.fillRect(baseX - 16, baseY - 4, 32, 8);
+  }
+
+  /** The signal bell on its post by the jetty: a stout timber, a crossbeam,
+   * and a brass bell that swings when it has just been rung. */
+  function drawBellPost(state) {
+    const postX = 884;
+    const groundY = 560;
+    // The jetty planks run from the post down to the rowboat.
+    ctx.fillStyle = '#5a4028';
+    ctx.save();
+    ctx.translate(950, 556);
+    ctx.rotate(0.12);
+    for (let i = 0; i < 5; i += 1) ctx.fillRect(i * 34, -6, 30, 12);
+    ctx.restore();
+    // Post and crossbeam.
+    ctx.fillStyle = '#4a3220';
+    ctx.fillRect(postX - 7, 420, 14, groundY - 420);
+    ctx.fillRect(postX - 34, 424, 68, 12);
+    ctx.fillStyle = '#6b4a2f';
+    ctx.fillRect(postX - 7, 420, 5, groundY - 420);
+    // The bell, swinging on its rope while bellSwing lasts.
+    const swing = state.bellSwing > 0 ? Math.sin(state.time * 8) * 0.28 * state.bellSwing : 0;
+    ctx.save();
+    ctx.translate(postX, 436);
+    ctx.rotate(swing);
+    const brass = ctx.createLinearGradient(-16, 0, 16, 0);
+    brass.addColorStop(0, '#e8c06a');
+    brass.addColorStop(0.5, '#c9a03a');
+    brass.addColorStop(1, '#8a6a22');
+    ctx.fillStyle = brass;
+    ctx.beginPath();
+    ctx.moveTo(-6, 0);
+    ctx.lineTo(6, 0);
+    ctx.lineTo(15, 30);
+    ctx.quadraticCurveTo(0, 38, -15, 30);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#2a2f3a';
+    ctx.beginPath();
+    ctx.arc(0, 40, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#2a2018';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-15, 30);
+    ctx.quadraticCurveTo(0, 38, 15, 30);
+    ctx.stroke();
+    ctx.restore();
+    // The pull rope, hanging beside the post.
+    ctx.strokeStyle = '#c9b896';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(postX + 26, 436);
+    ctx.quadraticCurveTo(postX + 34, 500, postX + 28, 540);
+    ctx.stroke();
+    ctx.fillStyle = '#c9b896';
+    ctx.beginPath();
+    ctx.arc(postX + 28, 544, 5, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   function drawLighthouse(state) {
@@ -480,15 +775,94 @@ export function createRenderer(canvas) {
     ctx.strokeRect(lx - 11, ly - 14, 22, 30);
   }
 
+  /** Tobin the ferryman, come ashore on the path with his oil can: a navy
+   * coat, a flat cap, a grey beard, and the brass can at his side. */
+  function drawFerryman(state) {
+    if (!state.ferrymanHere) return;
+    const bob = Math.sin(state.time * 1.4 + 1) * 2;
+    const x = 692;
+    const feetY = 616;
+    ctx.fillStyle = 'rgba(20, 24, 36, 0.35)';
+    ctx.beginPath();
+    ctx.ellipse(x, feetY + 4, 44, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Navy coat, shorter and broader than the keeper's.
+    ctx.fillStyle = '#2a3a5a';
+    ctx.beginPath();
+    ctx.moveTo(x - 30, feetY);
+    ctx.quadraticCurveTo(x - 38, feetY - 92, x - 22, feetY - 110);
+    ctx.lineTo(x + 22, feetY - 110);
+    ctx.quadraticCurveTo(x + 38, feetY - 92, x + 30, feetY);
+    ctx.closePath();
+    ctx.fill();
+    // Brass buttons and a rope belt.
+    ctx.fillStyle = PALETTE.gold;
+    ctx.beginPath();
+    ctx.arc(x - 6, feetY - 78, 3, 0, Math.PI * 2);
+    ctx.arc(x - 6, feetY - 60, 3, 0, Math.PI * 2);
+    ctx.arc(x - 6, feetY - 42, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#c9b896';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(x - 28, feetY - 48);
+    ctx.lineTo(x + 28, feetY - 48);
+    ctx.stroke();
+    // Head, grey beard, flat cap.
+    ctx.fillStyle = '#d8a878';
+    ctx.beginPath();
+    ctx.arc(x, feetY - 130, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#c9c2b2';
+    ctx.beginPath();
+    ctx.moveTo(x - 20, feetY - 120);
+    ctx.quadraticCurveTo(x, feetY - 92, x + 20, feetY - 120);
+    ctx.quadraticCurveTo(x + 12, feetY - 106, x, feetY - 108);
+    ctx.quadraticCurveTo(x - 12, feetY - 106, x - 20, feetY - 120);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#2a3a5a';
+    ctx.beginPath();
+    ctx.ellipse(x, feetY - 146, 26, 9, 0, Math.PI, 0);
+    ctx.fill();
+    ctx.fillRect(x - 26, feetY - 150, 52, 7);
+    // Eyes under the cap's brim.
+    ctx.fillStyle = '#141824';
+    ctx.beginPath();
+    ctx.arc(x - 8, feetY - 134, 2.5, 0, Math.PI * 2);
+    ctx.arc(x + 8, feetY - 134, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+    // His arm, holding the brass oil can out at his side.
+    const cx = x + 48;
+    const cy = feetY - 52 + bob;
+    ctx.strokeStyle = '#2a3a5a';
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.moveTo(x + 22, feetY - 96);
+    ctx.lineTo(cx - 6, cy - 8);
+    ctx.stroke();
+    drawOilIcon(ctx, cx, cy, 44);
+    // A small glow from the can's polished brass.
+    const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, 26);
+    glow.addColorStop(0, 'rgba(255, 215, 106, 0.4)');
+    glow.addColorStop(1, 'rgba(255, 215, 106, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 26, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   function drawObjective(state) {
-    const done = [state.hasKey, state.noteRead, state.hasLens, state.lampLit];
-    const labels = ['Find the key', 'Read the note', 'Take the lens', 'Light the lamp'];
+    // Seven steps now: key, note, lens, the glass in the telescope, the
+    // bell rung true, the oil fetched, the lamp lit.
+    const done = [state.hasKey, state.noteRead, state.hasLens, state.lensFitted, state.ferrymanHere, state.hasOil, state.lampLit];
+    const labels = ['Key', 'Note', 'Lens', 'Glass', 'Bell', 'Oil', 'Lamp'];
     ctx.font = `600 15px ${FONT}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     let x = 20;
     ctx.fillStyle = 'rgba(20, 24, 36, 0.55)';
-    roundRect(ctx, 12, 10, 560, 34, 10);
+    roundRect(ctx, 12, 10, 640, 34, 10);
     ctx.fill();
     for (let i = 0; i < labels.length; i += 1) {
       ctx.fillStyle = done[i] ? PALETTE.gold : PALETTE.muted;
@@ -514,6 +888,8 @@ export function createRenderer(canvas) {
   function drawHotspots(state) {
     const pulse = 0.5 + 0.5 * Math.sin(state.time * 2.6);
     for (const hotspot of HOTSPOTS) {
+      // The ferryman's ring waits until he has rowed in.
+      if (hotspot.id === 'ferryman' && !state.ferrymanHere) continue;
       const cx = hotspot.x + hotspot.w / 2;
       const cy = hotspot.y + hotspot.h / 2;
       const hovered = state.hovered === hotspot.id;
@@ -521,6 +897,9 @@ export function createRenderer(canvas) {
         (hotspot.id === 'boat' && state.hasKey) ||
         (hotspot.id === 'door' && state.noteRead) ||
         (hotspot.id === 'chest' && state.hasLens) ||
+        (hotspot.id === 'telescope' && state.lensFitted) ||
+        (hotspot.id === 'bell' && state.ferrymanHere) ||
+        (hotspot.id === 'ferryman' && state.hasOil) ||
         (hotspot.id === 'lamp' && state.lampLit);
       const radius = Math.max(hotspot.w, hotspot.h) * 0.62 + pulse * (hovered ? 10 : 5);
       ctx.save();
@@ -598,6 +977,7 @@ export function createRenderer(canvas) {
 
   function drawItemIcon(ctx, itemId, x, y, size) {
     if (itemId === 'key') drawKeyIcon(ctx, x, y, size, PALETTE.gold);
+    else if (itemId === 'oil') drawOilIcon(ctx, x, y, size);
     else drawLensIcon(ctx, x, y, size);
   }
 
@@ -615,32 +995,35 @@ export function createRenderer(canvas) {
     ctx.textBaseline = 'alphabetic';
     ctx.fillText('INVENTORY', strip.x + 14, strip.y + 20);
     const owned = world.inventory();
-    for (let slot = 0; slot < 2; slot += 1) {
-      const sx = strip.x + 14 + slot * 168;
+    // Three pockets now: key, lens and oil. A fitted lens has left the
+    // pocket for the telescope, so a filled strip still reads at a glance.
+    for (let slot = 0; slot < 3; slot += 1) {
+      const slotW = 122;
+      const sx = strip.x + 12 + slot * (slotW + 8);
       const sy = strip.y + 28;
       ctx.save();
       if (owned[slot]) {
         ctx.fillStyle = 'rgba(255, 215, 106, 0.14)';
-        roundRect(ctx, sx, sy, 150, 40, 8);
+        roundRect(ctx, sx, sy, slotW, 40, 8);
         ctx.fill();
         ctx.strokeStyle = PALETTE.hotspot;
         ctx.lineWidth = 1.5;
         ctx.stroke();
-        drawItemIcon(ctx, owned[slot], sx + 24, sy + 20, 34);
+        drawItemIcon(ctx, owned[slot], sx + 20, sy + 20, 30);
         const item = ITEMS.find((entry) => entry.id === owned[slot]);
         ctx.fillStyle = PALETTE.text;
-        ctx.font = `600 14px ${FONT}`;
-        ctx.fillText(item.name, sx + 46, sy + 25);
+        ctx.font = `600 13px ${FONT}`;
+        ctx.fillText(item.name, sx + 38, sy + 25);
       } else {
         ctx.setLineDash([5, 5]);
         ctx.strokeStyle = 'rgba(168, 168, 158, 0.6)';
         ctx.lineWidth = 1.5;
-        roundRect(ctx, sx, sy, 150, 40, 8);
+        roundRect(ctx, sx, sy, slotW, 40, 8);
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.fillStyle = PALETTE.muted;
-        ctx.font = `13px ${FONT}`;
-        ctx.fillText('Empty pocket', sx + 14, sy + 25);
+        ctx.font = `12px ${FONT}`;
+        ctx.fillText('Empty pocket', sx + 12, sy + 25);
       }
       ctx.restore();
     }
@@ -659,11 +1042,11 @@ export function createRenderer(canvas) {
     ctx.fillStyle = PALETTE.text;
     ctx.font = `18px ${FONT}`;
     ctx.fillText('Click the glowing hotspots. Find the key, read the note,', FIELD.width / 2, 326);
-    ctx.fillText('take the lens — and light the lamp before the ships come in.', FIELD.width / 2, 352);
+    ctx.fillText('fit the lens, ring the bell true — and light the lamp before the ships come in.', FIELD.width / 2, 352);
     const pulse = 0.6 + 0.4 * Math.sin(state.time * 3);
     ctx.fillStyle = `rgba(255, 215, 106, ${pulse})`;
     ctx.font = `700 22px ${FONT}`;
-    ctx.fillText('Click anywhere to begin  ·  Keys 1–5 pick a hotspot  ·  M mutes', FIELD.width / 2, 408);
+    ctx.fillText('Click anywhere to begin  ·  Keys 1–8 pick a hotspot  ·  M mutes', FIELD.width / 2, 408);
   }
 
   function drawWin(world, state) {
@@ -685,7 +1068,7 @@ export function createRenderer(canvas) {
     ctx.textAlign = 'right';
     ctx.fillStyle = 'rgba(242, 239, 228, 0.65)';
     ctx.font = `13px ${FONT}`;
-    ctx.fillText('1–5 hotspots · Enter talk · R restart · M mute', FIELD.width - 16, FIELD.height - 8);
+    ctx.fillText('1–8 hotspots · T talk · Enter use · R restart · M mute', FIELD.width - 16, FIELD.height - 8);
   }
 
   return {
@@ -695,12 +1078,17 @@ export function createRenderer(canvas) {
       ctx.clearRect(0, 0, FIELD.width, FIELD.height);
       drawSky(state);
       drawSea(state);
+      drawFerryBoat(state);
+      drawFarLight(state);
       drawGround(state);
       drawCottage(state);
+      drawBellPost(state);
       drawChest(state);
       drawBoat(state);
+      drawTelescope(state);
       drawLighthouse(state);
       drawKeeper(state);
+      drawFerryman(state);
       drawObjective(state);
       if (screen !== SCREEN_TITLE) drawHotspots(state);
       else drawHotspots(state);
