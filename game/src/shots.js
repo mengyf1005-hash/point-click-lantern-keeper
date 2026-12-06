@@ -21,9 +21,13 @@ export function stageShot(name, world) {
   world.reset();
   const click = (id) => world.clickHotspot(id);
   // The new thread, played forward through the real rules: fit the lens,
-  // count the flashes, ring the bell that many times, let the keeper
-  // listen — the ferry answers with the oil.
+  // find it fogged with sea mist, draw a bucket from the well, wipe the
+  // glass clean, count the flashes, ring the bell that many times, let
+  // the keeper listen — the ferry answers with the oil.
   function playNewThread() {
+    click('telescope');
+    click('telescope');
+    click('well');
     click('telescope');
     click('telescope');
     for (let i = 0; i < world.state.signalFlashes; i += 1) click('bell');
