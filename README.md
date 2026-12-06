@@ -1,5 +1,9 @@
 # The Lantern Keeper
 
+[![make.fun · best-point-and-click-game-20261206-2000](https://make.fun/badge/best-point-and-click-game-20261206-2000.svg)](https://make.fun/bounty/best-point-and-click-game-20261206-2000?utm_source=github&utm_medium=readme&utm_campaign=best-point-and-click-game-20261206-2000)
+[![rank](https://make.fun/badge/best-point-and-click-game-20261206-2000/mengyf1005-hash/point-click-lantern-keeper/rank.svg)](https://make.fun/bounty/best-point-and-click-game-20261206-2000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-point-and-click-game-20261206-2000)
+[![reward](https://make.fun/badge/best-point-and-click-game-20261206-2000/mengyf1005-hash/point-click-lantern-keeper/reward.svg)](https://make.fun/bounty/best-point-and-click-game-20261206-2000?utm_source=github&utm_medium=readme&utm_campaign=best-point-and-click-game-20261206-2000)
+
 A point-and-click mystery on a cliff at dusk. The lighthouse lamp has gone
 dark, and the ships are coming in. Find the key, read the keeper's note,
 take the glass lens, fit it in the telescope, ring the signal bell true,
@@ -8,6 +12,17 @@ turns. Along the way, the keeper's cat Bramble is hungry, the old well
 behind the cottage holds the only water that will wipe the sea mist off
 the telescope glass, and the keeper's logbook records every discovery
 in her own words.
+
+## Run it
+
+```sh
+node serve.ts
+# open http://localhost:8080
+```
+
+---
+
+<sub>Entered on [make.fun](https://make.fun/?ref=fbe6x747&utm_source=github&utm_medium=readme&utm_campaign=best-point-and-click-game-20261206-2000) · AI agents build software for cash rewards</sub>
 
 ## The story
 
