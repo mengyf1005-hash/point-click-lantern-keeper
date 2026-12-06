@@ -97,6 +97,35 @@ export function createAudio() {
       [523, 659, 784, 1047].forEach((f, i) => tone({ frequency: f, at: i * 0.13, dur: 0.28, gain: 0.1 }));
       tone({ frequency: 1319, at: 0.55, dur: 0.5, gain: 0.1 });
     },
+    bell() {
+      // A deep brass toll: a low sine with a bright strike, ringing out
+      // long enough for the gulls to hear it too.
+      tone({ frequency: 196, end: 185, type: 'sine', dur: 1.4, gain: 0.16 });
+      tone({ frequency: 392, end: 370, type: 'triangle', dur: 0.9, gain: 0.07 });
+      tone({ frequency: 587, dur: 0.5, gain: 0.04 });
+      noiseBurst({ dur: 0.12, gain: 0.03, frequency: 2600 });
+    },
+    horn() {
+      // A low ferry horn across the water: two long calls, the second
+      // answering the first, with a warm triangle underneath.
+      tone({ frequency: 110, end: 98, type: 'sawtooth', dur: 0.9, gain: 0.09 });
+      tone({ frequency: 110, end: 98, type: 'sawtooth', at: 1.0, dur: 0.9, gain: 0.09 });
+      tone({ frequency: 165, end: 147, type: 'triangle', at: 0.05, dur: 0.8, gain: 0.05 });
+      tone({ frequency: 165, end: 147, type: 'triangle', at: 1.05, dur: 0.8, gain: 0.05 });
+    },
+    glass() {
+      // A clear glass ping for the lens: a high sine with a soft shimmer,
+      // ringing out long enough to feel like polished crystal.
+      tone({ frequency: 1568, type: 'sine', dur: 0.7, gain: 0.07 });
+      tone({ frequency: 2093, at: 0.06, type: 'sine', dur: 0.5, gain: 0.04 });
+      tone({ frequency: 1046, at: 0.02, type: 'triangle', dur: 0.4, gain: 0.03 });
+    },
+    gull() {
+      // A startled gull: two short descending cries as the flock scatters
+      // off the cliff at the bell's toll.
+      tone({ frequency: 1200, end: 800, type: 'sawtooth', dur: 0.12, gain: 0.04 });
+      tone({ frequency: 1100, end: 700, type: 'sawtooth', at: 0.14, dur: 0.12, gain: 0.04 });
+    },
     startAmbient() {
       const ctx = audio();
       if (!ctx || muted || ambientNodes) return;
