@@ -51,11 +51,16 @@ export function createInput(canvas, world) {
     canvas.style.cursor = 'default';
   });
 
-  const keyFor = { 1: 'boat', 2: 'door', 3: 'chest', 4: 'lamp', 5: 'keeper' };
+  const keyFor = { 1: 'boat', 2: 'door', 3: 'chest', 4: 'lamp', 5: 'keeper', 6: 'telescope', 7: 'bell', 8: 'ferryman' };
   document.addEventListener('keydown', (event) => {
     if (event.repeat) return;
     if (keyFor[event.key]) {
       clicked = keyFor[event.key];
+      actions |= ACTION_CONFIRM;
+    } else if (event.key === 't' || event.key === 'T') {
+      // T talks to the keeper, wherever she is: she is the one who
+      // judges the bell, so her ear is always one key away.
+      clicked = 'keeper';
       actions |= ACTION_CONFIRM;
     } else if (event.key === 'Enter' || event.key === ' ') {
       const target = world.state.hovered || 'keeper';
