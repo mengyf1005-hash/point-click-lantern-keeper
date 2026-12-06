@@ -4,7 +4,10 @@ A point-and-click mystery on a cliff at dusk. The lighthouse lamp has gone
 dark, and the ships are coming in. Find the key, read the keeper's note,
 take the glass lens, fit it in the telescope, ring the signal bell true,
 fetch the lamp oil from the ferryman — and light the lamp before the tide
-turns.
+turns. Along the way, the keeper's cat Bramble is hungry, the old well
+behind the cottage holds the only water that will wipe the sea mist off
+the telescope glass, and the keeper's logbook records every discovery
+in her own words.
 
 ## The story
 
@@ -44,20 +47,30 @@ into a pointer over anything that answers back.
 - **Lamp room** — the great lamp, dark. It needs its lens fitted and oil.
 - **Tobin the ferryman** — he rows in once the bell rings true, bringing
   lamp oil. Talk to him once he is ashore.
+- **Old well** — behind the cottage. The fitted lens fogs with sea mist,
+  and only a bucket of clean well water wipes it clear.
+- **Bramble the cat** — the keeper's orange tabby. She is hungry; a fish
+  from the rowboat wins her over, and a fed cat leads the way to a
+  buried keepsake the keeper lost long ago.
 - **Old Maren, the keeper** — click her to talk. She remembers what you
   have done, and her lines change as you progress. Ring the bell, then
   tell her to listen: she judges whether the count was true.
 
-The inventory strip at the bottom holds your three objects: the **Brass
-Key**, the **Glass Lens** (until it is fitted in the telescope) and the
-**Lamp Oil**. The torn note is read, never carried — its words stay in
+The inventory strip at the bottom holds four pockets: the **Brass
+Key**, the **Glass Lens** (until it is fitted in the telescope), the
+**Lamp Oil**, and — for a little while, on their way somewhere else — a
+**Silver Fish**, a **Bucket** of well water, or the keeper's **Brass
+Locket**. The torn note is read, never carried — its words stay in
 the dialogue box.
 
 ## Controls
 
 - Mouse: hover to inspect, click to use or talk.
 - Keys `1`–`8`: pick a hotspot (boat, door, chest, lamp, keeper,
-  telescope, bell, ferryman).
+  telescope, bell, ferryman). `9`: the well. `0`: Bramble the cat.
+- `L`: open the keeper's logbook, which records every discovery in her
+  own words. `←` / `→`: turn its pages. Clicking while it is open only
+  closes it.
 - `T`: talk to the keeper — she judges the bell, so her ear is one key
   away. `Enter` / `Space`: use the hovered hotspot, or talk to the keeper.
 - `R`: restart. `M`: mute. Sound is WebAudio synthesis only; there are
@@ -70,13 +83,23 @@ the dialogue box.
 2. Unlock the cottage door with the key and read the torn note.
 3. Open the chest by the lighthouse steps (the note says: turn the wheel
    twice) to take the Glass Lens.
-4. Fit the lens into the brass telescope on the cliff, then look through
-   it: the far light answers with a number of flashes.
-5. Ring the signal bell exactly that many times. Ring too many and the
+4. Fit the lens into the brass telescope on the cliff. Dusk fogs the new
+   glass with sea mist, so draw a bucket from the old well behind the
+   cottage and wipe it clean before you look.
+5. Look through the telescope: the far light answers with a number of
+   flashes.
+6. Ring the signal bell exactly that many times. Ring too many and the
    count is lost — the keeper will say so, and you start the tolls again.
-6. Tell the keeper to listen. A true count brings Tobin the ferryman
+7. Tell the keeper to listen. A true count brings Tobin the ferryman
    ashore with a brass can of Lamp Oil.
-7. Carry the oil up to the lamp room and light the lamp.
+8. Carry the oil up to the lamp room and light the lamp.
+
+On the side, Bramble the keeper's cat is hungry: search the rowboat a
+second time for a fish, feed her, and she will lead you to a buried
+keepsake the keeper lost — a small brass locket — and carry it home to
+her herself. A music-box lullaby plays on the title and win screens,
+the moon climbs higher as the story progresses, and fireflies dance by
+the cottage at dusk.
 
 Along the way, shooting stars cross the sky now and then, and the gulls
 scatter whenever the bell tolls. Solve it in as few clicks as you can —
@@ -88,7 +111,10 @@ the win screen counts them.
   `config.js` (layout, writing, hotspots), `random.js` (seeded sky),
   `audio.js` (synth sounds), `input.js` (mouse and keyboard),
   `world.js` (puzzle state), `render.js` (the painted scene),
-  `shots.js` (screenshot scenes), `main.js` (boot and loop).
+  `shots.js` (screenshot scenes), `main.js` (boot and loop),
+  `cat.js` (Bramble the cat), `logbook.js` (the keeper's logbook),
+  `melody.js` (the music-box tune), `sky.js` (drifting clouds, fireflies,
+  the rising moon).
 - `main.ts` — hands `game/` and `screenshots/` in with a dossier.
 - `serve.ts` — a tiny local static server for development.
 - `screenshots/` — four real renders of the game's own code.
